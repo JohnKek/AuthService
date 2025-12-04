@@ -1,0 +1,108 @@
+// Protocol Buffers определение для сервиса авторизации
+// Этот файл описывает структуру данных и методы, которые будут использоваться в gRPC
+syntax = "proto3";
+
+package auth;
+
+// Указываем путь для генерации Go кода
+option go_package = "awesomeProject2/proto";
+
+// AuthService - основной сервис авторизации
+// Содержит методы для регистрации, входа и проверки токенов
+service AuthService {
+  // Register - регистрация нового пользователя
+  // Принимает имя пользователя и пароль, возвращает токен
+  rpc Register(RegisterRequest) returns (AuthResponse);
+
+  // Login - вход существующего пользователя
+  // Проверяет учетные данные и возвращает токен
+  rpc Login(LoginRequest) returns (AuthResponse);
+
+  // ValidateToken - проверка валидности токена
+  // Используется для проверки, что пользователь авторизован
+  rpc ValidateToken(ValidateRequest) returns (ValidateResponse);
+
+  // RefreshToken - обновление access токена с помощью refresh токена
+  // Когда access токен истекает, используйте refresh токен для получения нового
+  rpc RefreshToken(RefreshRequest) returns (RefreshResponse);
+
+  // GetProfile - получение профиля пользователя (ЗАЩИЩЕННЫЙ МЕТОД)
+  // Требует валидный access токен в заголовке
+  // Демонстрирует, как защищать эндпоинты с помощью авторизации
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+}
+
+// RegisterRequest - запрос на регистрацию
+// Содержит данные нового пользователя
+message RegisterRequest {
+  string username = 1;  // Имя пользователя (уникальное)
+  string password = 2;  // Пароль (будет хешироваться на сервере)
+  string email = 3;     // Email пользователя (опционально)
+}
+
+// LoginRequest - запрос на вход
+// Содержит учетные данные для аутентификации
+message LoginRequest {
+  string username = 1;  // Имя пользователя
+  string password = 2;  // Пароль
+}
+
+// AuthResponse - ответ после регистрации или входа
+// Возвращает токен доступа и информацию о пользователе
+message AuthResponse {
+  bool success = 1;         // Успешность операции
+  string access_token = 2;  // JWT access токен (короткоживущий, 15 мин)
+  string refresh_token = 3; // Refresh токен (долгоживущий, 7 дней)
+  string message = 4;       // Сообщение (например, об ошибке)
+  int64 user_id = 5;        // ID пользователя
+  string username = 6;      // Имя пользователя
+  int64 expires_in = 7;     // Время жизни access токена в секундах
+}
+
+// ValidateRequest - запрос на проверку токена
+// Содержит токен, который нужно проверить
+message ValidateRequest {
+  string token = 1;      // JWT токен для проверки
+}
+
+// ValidateResponse - ответ после проверки токена
+// Показывает, валиден ли токен и информацию о пользователе
+message ValidateResponse {
+  bool valid = 1;        // Токен валиден или нет
+  int64 user_id = 2;     // ID пользователя (если токен валиден)
+  string username = 3;   // Имя пользователя (если токен валиден)
+  string message = 4;    // Сообщение об ошибке (если токен невалиден)
+}
+
+// RefreshRequest - запрос на обновление access токена
+// Отправляется когда access токен истек
+message RefreshRequest {
+  string refresh_token = 1;  // Refresh токен для получения нового access токена
+}
+
+// RefreshResponse - ответ после обновления токена
+// Возвращает новый access токен (и опционально новый refresh токен)
+message RefreshResponse {
+  bool success = 1;         // Успешность операции
+  string access_token = 2;  // Новый JWT access токен (15 мин)
+  string refresh_token = 3; // Новый refresh токен (опционально, для rotation)
+  string message = 4;       // Сообщение об ошибке
+  int64 expires_in = 5;     // Время жизни нового access токена в секундах
+}
+
+// GetProfileRequest - запрос на получение профиля пользователя
+// ТРЕБУЕТ АВТОРИЗАЦИИ через access токен
+message GetProfileRequest {
+  string access_token = 1;  // Access токен пользователя (обязателен!)
+}
+
+// GetProfileResponse - ответ с информацией о профиле
+// Возвращается только если токен валиден
+message GetProfileResponse {
+  bool success = 1;         // Успешность операции
+  int64 user_id = 2;        // ID пользователя
+  string username = 3;      // Имя пользователя
+  string email = 4;         // Email пользователя
+  string message = 5;       // Сообщение (в случае ошибки)
+  string created_at = 6;    // Когда пользователь зарегистрировался (для примера)
+}

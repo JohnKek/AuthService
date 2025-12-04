@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # PostgreSQL база данных
+  postgres:
+    image: postgres:16-alpine
+    container_name: auth_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authdb
+      POSTGRES_USER: authuser
+      POSTGRES_PASSWORD: authpassword
+    ports:
+      - "5432:5432"
+    volumes:
+      # Хранение данных на хосте (персистентность)
+      - postgres_data:/var/lib/postgresql/data
+      # SQL миграции выполнятся при первом запуске
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authuser -d authdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # gRPC Auth сервер
+  auth-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: auth_server
+    restart: unless-stopped
+    ports:
+      - "50051:50051"
+    environment:
+      # Подключение к PostgreSQL
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: authuser
+      DB_PASSWORD: authpassword
+      DB_NAME: authdb
+      # JWT секретный ключ
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      # Настройки времени жизни токенов
+      ACCESS_TOKEN_EXPIRY: 15m
+      REFRESH_TOKEN_EXPIRY: 168h  # 7 дней
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - auth_network
+
+  # Опционально: pgAdmin для управления БД через веб-интерфейс
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: auth_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - auth_network
+
+networks:
+  auth_network:
+    driver: bridge
+
+volumes:
+  # Том для хранения данных PostgreSQL
+  postgres_data:
+    driver: local
