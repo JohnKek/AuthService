@@ -1,4 +1,4 @@
-version: '3.8'
+# Docker Compose v2 не требует указания version
 
 services:
   # PostgreSQL база данных
@@ -22,6 +22,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - auth_network
 
   # gRPC Auth сервер
   auth-server:
